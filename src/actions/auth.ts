@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema, signupSchema } from "@/lib/validations/auth";
+import { safeNextPath } from "@/lib/safe-redirect";
 
 export type AuthActionState = { error: string } | { message: string } | null;
 
@@ -26,7 +27,7 @@ export async function login(
     return { error: "Email ou senha incorretos" };
   }
 
-  redirect("/dashboard");
+  redirect(safeNextPath(formData.get("next")));
 }
 
 export async function signup(

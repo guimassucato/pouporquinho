@@ -12,15 +12,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/layout/page-header";
 import { ApiTokensCard, type ApiTokenRow } from "./api-tokens-card";
+import { ConnectedAppsCard, type ConnectedAppRow } from "./connected-apps-card";
 
 export function SettingsClient({
   email,
   fullName,
   apiTokens,
+  connectedApps,
 }: {
   email: string;
   fullName: string;
   apiTokens: ApiTokenRow[];
+  connectedApps: ConnectedAppRow[];
 }) {
   const [isPending, startTransition] = useTransition();
 
@@ -74,6 +77,10 @@ export function SettingsClient({
 
       <div className="mt-6">
         <ApiTokensCard apiTokens={apiTokens} />
+      </div>
+
+      <div className="mt-6">
+        <ConnectedAppsCard apps={connectedApps} />
       </div>
     </div>
   );

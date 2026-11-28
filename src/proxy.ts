@@ -1,8 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNextPath } from "@/lib/safe-redirect";
 
-// /api/mcp authenticates with its own bearer tokens, not the session cookie.
-const PUBLIC_PATHS = ["/login", "/signup", "/auth/callback", "/api/mcp"];
+// /api/mcp authenticates with its own bearer tokens, not the session cookie;
+// the OAuth discovery/registration/token endpoints are called by machines.
+// /oauth/authorize is NOT public: it needs the logged-in user's consent.
+const PUBLIC_PATHS = [
+  "/login",
+  "/signup",
+  "/auth/callback",
+  "/api/mcp",
+  "/.well-known/",
+  "/oauth/register",
+  "/oauth/token",
+];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -38,11 +49,15 @@ export async function proxy(request: NextRequest) {
 
   if (!user && !isPublicPath) {
     const loginUrl = new URL("/login", request.url);
+    if (request.nextUrl.pathname.startsWith("/oauth/")) {
+      loginUrl.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
+    }
     return NextResponse.redirect(loginUrl);
   }
 
   if (user && (request.nextUrl.pathname === "/login" || request.nextUrl.pathname === "/signup")) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    const next = safeNextPath(request.nextUrl.searchParams.get("next"));
+    return NextResponse.redirect(new URL(next, request.url));
   }
 
   return response;

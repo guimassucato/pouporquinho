@@ -18,6 +18,13 @@ import { PageHeader } from "@/components/layout/page-header";
 import { CategoryFormDialog } from "@/components/forms/category-form-dialog";
 import { deleteCategory, setCategoryArchived } from "@/actions/categories";
 import { getCategoryIcon } from "@/lib/finance/icons";
+import {
+  NATURE_LABELS,
+  PRIORITY_LABELS,
+  UNCLASSIFIED_LABEL,
+  isCategoryNature,
+  isCategoryPriority,
+} from "@/lib/finance/category-classification";
 import type { Tables as TablesType } from "@/types/database.types";
 
 type Category = TablesType<"categories">;
@@ -34,6 +41,7 @@ export function CategoriesClient({ categories }: { categories: Category[] }) {
     () => categories.filter((c) => c.kind === kind),
     [categories, kind]
   );
+  const isExpense = kind === "expense";
 
   function handleDelete(category: Category) {
     if (!confirm(`Excluir a categoria "${category.name}"?`)) return;
@@ -84,6 +92,12 @@ export function CategoriesClient({ categories }: { categories: Category[] }) {
           <TableHeader>
             <TableRow>
               <TableHead>Categoria</TableHead>
+              {isExpense && (
+                <>
+                  <TableHead>Natureza</TableHead>
+                  <TableHead>Prioridade</TableHead>
+                </>
+              )}
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
@@ -91,7 +105,7 @@ export function CategoriesClient({ categories }: { categories: Category[] }) {
           <TableBody>
             {filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={isExpense ? 5 : 3} className="py-8 text-center text-muted-foreground">
                   Nenhuma categoria de {kind === "expense" ? "despesa" : "receita"} ainda.
                 </TableCell>
               </TableRow>
@@ -111,6 +125,28 @@ export function CategoriesClient({ categories }: { categories: Category[] }) {
                       {category.name}
                     </div>
                   </TableCell>
+                  {isExpense && (
+                    <>
+                      <TableCell>
+                        <ClassificationBadge
+                          label={
+                            isCategoryNature(category.nature)
+                              ? NATURE_LABELS[category.nature]
+                              : null
+                          }
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <ClassificationBadge
+                          label={
+                            isCategoryPriority(category.priority)
+                              ? PRIORITY_LABELS[category.priority]
+                              : null
+                          }
+                        />
+                      </TableCell>
+                    </>
+                  )}
                   <TableCell>
                     {category.is_archived ? (
                       <Badge variant="secondary">Arquivada</Badge>
@@ -163,4 +199,15 @@ export function CategoriesClient({ categories }: { categories: Category[] }) {
       />
     </div>
   );
+}
+
+function ClassificationBadge({ label }: { label: string | null }) {
+  if (!label) {
+    return (
+      <Badge variant="outline" className="border-dashed text-muted-foreground">
+        {UNCLASSIFIED_LABEL}
+      </Badge>
+    );
+  }
+  return <Badge variant="secondary">{label}</Badge>;
 }

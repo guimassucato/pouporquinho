@@ -26,6 +26,16 @@ import { MonthNav } from "@/components/layout/month-nav";
 import { getPaymentMethodIcon } from "@/lib/finance/icons";
 import { formatCurrency, formatMonth } from "@/lib/finance/format";
 import { computePortfolioSummary } from "@/lib/finance/investment-portfolio";
+import {
+  NATURE_COLOR_CLASSES,
+  NATURE_LABELS,
+  PRIORITY_COLOR_CLASSES,
+  PRIORITY_LABELS,
+  UNCLASSIFIED_COLOR_CLASS,
+  UNCLASSIFIED_LABEL,
+  summarizeByClassification,
+  type ClassificationSlice,
+} from "@/lib/finance/category-classification";
 import { cn } from "@/lib/utils";
 import type { Tables } from "@/types/database.types";
 
@@ -147,6 +157,11 @@ export function DashboardClient({
         })
         .sort((a, b) => b.value - a.value),
     [expensesByCategory, categoryById]
+  );
+
+  const classification = useMemo(
+    () => summarizeByClassification(expensesByCategory, categories),
+    [expensesByCategory, categories]
   );
 
   const trendData = useMemo(
@@ -310,6 +325,34 @@ export function DashboardClient({
         </Card>
       </div>
 
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="text-base">Gastos por natureza e prioridade</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {classification.total === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Nenhuma despesa neste mês.
+            </p>
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2">
+              <SegmentedBreakdown
+                title="Natureza"
+                slices={classification.byNature}
+                labels={NATURE_LABELS}
+                colors={NATURE_COLOR_CLASSES}
+              />
+              <SegmentedBreakdown
+                title="Prioridade"
+                slices={classification.byPriority}
+                labels={PRIORITY_LABELS}
+                colors={PRIORITY_COLOR_CLASSES}
+              />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Gasto por forma de pagamento</CardTitle>
@@ -386,5 +429,59 @@ function StatCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function SegmentedBreakdown<K extends string>({
+  title,
+  slices,
+  labels,
+  colors,
+}: {
+  title: string;
+  slices: ClassificationSlice<K>[];
+  labels: Record<K, string>;
+  colors: Record<K, string>;
+}) {
+  const labelOf = (key: K | "unclassified") =>
+    key === "unclassified" ? UNCLASSIFIED_LABEL : labels[key];
+  const colorOf = (key: K | "unclassified") =>
+    key === "unclassified" ? UNCLASSIFIED_COLOR_CLASS : colors[key];
+  const formatPercent = (percent: number) => `${Math.round(percent)}%`;
+
+  return (
+    <div>
+      <p className="mb-2 text-sm font-medium">{title}</p>
+      <div
+        className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full"
+        role="img"
+        aria-label={`${title}: ${slices
+          .map((s) => `${labelOf(s.key)} ${formatPercent(s.percent)}`)
+          .join(", ")}`}
+      >
+        {slices.map((slice) => (
+          <div
+            key={slice.key}
+            className={cn("h-full", colorOf(slice.key))}
+            style={{ width: `${slice.percent}%` }}
+            title={`${labelOf(slice.key)}: ${formatCurrency(slice.total)} (${formatPercent(slice.percent)})`}
+          />
+        ))}
+      </div>
+      <ul className="mt-3 flex flex-col gap-1.5">
+        {slices.map((slice) => (
+          <li key={slice.key} className="flex items-center gap-2 text-sm">
+            <span className={cn("size-2.5 shrink-0 rounded-full", colorOf(slice.key))} />
+            <span className="flex-1">{labelOf(slice.key)}</span>
+            <span className="text-muted-foreground tabular-nums">
+              {formatPercent(slice.percent)}
+            </span>
+            <span className="w-24 text-right font-medium tabular-nums">
+              {formatCurrency(slice.total)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

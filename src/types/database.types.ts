@@ -94,6 +94,8 @@ export type Database = {
           is_archived: boolean
           kind: string
           name: string
+          nature: string | null
+          priority: string | null
           user_id: string
         }
         Insert: {
@@ -104,6 +106,8 @@ export type Database = {
           is_archived?: boolean
           kind?: string
           name: string
+          nature?: string | null
+          priority?: string | null
           user_id: string
         }
         Update: {
@@ -114,6 +118,8 @@ export type Database = {
           is_archived?: boolean
           kind?: string
           name?: string
+          nature?: string | null
+          priority?: string | null
           user_id?: string
         }
         Relationships: []

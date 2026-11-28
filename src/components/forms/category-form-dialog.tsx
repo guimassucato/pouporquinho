@@ -1,12 +1,20 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { categorySchema, type CategoryInput } from "@/lib/validations/categories";
 import { createCategory, updateCategory } from "@/actions/categories";
 import { CATEGORY_ICONS, CATEGORY_COLORS } from "@/lib/finance/icons";
+import {
+  CATEGORY_NATURES,
+  CATEGORY_PRIORITIES,
+  NATURE_LABELS,
+  PRIORITY_LABELS,
+  isCategoryNature,
+  isCategoryPriority,
+} from "@/lib/finance/category-classification";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,6 +42,8 @@ const emptyDefaults: CategoryInput = {
   kind: "expense",
   color: CATEGORY_COLORS[0],
   icon: "other",
+  nature: null,
+  priority: null,
 };
 
 export function CategoryFormDialog({
@@ -68,11 +78,15 @@ export function CategoryFormDialog({
               kind: category.kind as "expense" | "income",
               color: category.color,
               icon: category.icon,
+              nature: isCategoryNature(category.nature) ? category.nature : null,
+              priority: isCategoryPriority(category.priority) ? category.priority : null,
             }
           : emptyDefaults
       );
     }
   }, [open, category, reset]);
+
+  const isExpense = useWatch({ control, name: "kind" }) === "expense";
 
   function onSubmit(data: CategoryInput) {
     startTransition(async () => {
@@ -125,6 +139,68 @@ export function CategoryFormDialog({
               )}
             />
           </div>
+
+          {isExpense && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <Label>Natureza</Label>
+                <Controller
+                  control={control}
+                  name="nature"
+                  render={({ field }) => (
+                    <Select value={field.value ?? null} onValueChange={field.onChange}>
+                      <SelectTrigger className="w-full" aria-invalid={!!errors.nature}>
+                        <SelectValue placeholder="Selecione">
+                          {(value: string | null) =>
+                            isCategoryNature(value) ? NATURE_LABELS[value] : "Selecione"
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CATEGORY_NATURES.map((nature) => (
+                          <SelectItem key={nature} value={nature}>
+                            {NATURE_LABELS[nature]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.nature && (
+                  <p className="text-sm text-destructive">{errors.nature.message}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Label>Prioridade</Label>
+                <Controller
+                  control={control}
+                  name="priority"
+                  render={({ field }) => (
+                    <Select value={field.value ?? null} onValueChange={field.onChange}>
+                      <SelectTrigger className="w-full" aria-invalid={!!errors.priority}>
+                        <SelectValue placeholder="Selecione">
+                          {(value: string | null) =>
+                            isCategoryPriority(value) ? PRIORITY_LABELS[value] : "Selecione"
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CATEGORY_PRIORITIES.map((priority) => (
+                          <SelectItem key={priority} value={priority}>
+                            {PRIORITY_LABELS[priority]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.priority && (
+                  <p className="text-sm text-destructive">{errors.priority.message}</p>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-col gap-2">
             <Label>Cor</Label>

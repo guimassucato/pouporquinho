@@ -3,6 +3,7 @@ import { z } from "zod";
 import { categorySchema } from "@/lib/validations/categories";
 import { paymentMethodSchema } from "@/lib/validations/payment-methods";
 import { CATEGORY_COLORS, CATEGORY_ICONS, PAYMENT_METHOD_ICONS } from "@/lib/finance/icons";
+import { CATEGORY_NATURES, CATEGORY_PRIORITIES } from "@/lib/finance/category-classification";
 import { type McpContext, ToolError, assertNoDbError, revalidate, tool, validate } from "../context";
 
 const DEFAULT_PAYMENT_ICON: Record<string, string> = {
@@ -18,7 +19,8 @@ export function registerCatalogTools(server: McpServer, ctx: McpContext) {
     "list_categories",
     {
       title: "Listar categorias",
-      description: "Lista as categorias de despesa e/ou receita do usuário.",
+      description:
+        "Lista as categorias de despesa e/ou receita do usuário. Categorias de despesa trazem nature (fixed/variable) e priority (essential/important/superfluous); null significa ainda não classificada.",
       inputSchema: {
         kind: z.enum(["expense", "income"]).optional().describe("Padrão: ambas"),
         includeArchived: z.boolean().default(false),
@@ -28,7 +30,7 @@ export function registerCatalogTools(server: McpServer, ctx: McpContext) {
     tool(async ({ kind, includeArchived }) => {
       let query = ctx.db
         .from("categories")
-        .select("id, name, kind, is_archived")
+        .select("id, name, kind, nature, priority, is_archived")
         .eq("user_id", ctx.userId)
         .order("kind")
         .order("name");
@@ -45,7 +47,8 @@ export function registerCatalogTools(server: McpServer, ctx: McpContext) {
     "create_category",
     {
       title: "Criar categoria",
-      description: "Cria uma nova categoria de despesa ou de receita.",
+      description:
+        "Cria uma nova categoria de despesa ou de receita. Para despesas (kind=expense), nature e priority são obrigatórios; para receitas são ignorados.",
       inputSchema: {
         name: z.string(),
         kind: z.enum(["expense", "income"]),
@@ -54,6 +57,16 @@ export function registerCatalogTools(server: McpServer, ctx: McpContext) {
           .optional()
           .describe("Ícone. Padrão: other"),
         color: z.string().optional().describe("Cor hex (#RRGGBB). Padrão: escolhida automaticamente"),
+        nature: z
+          .enum(CATEGORY_NATURES)
+          .optional()
+          .describe("Natureza do gasto: fixed (fixo) ou variable (variável). Obrigatório para despesas"),
+        priority: z
+          .enum(CATEGORY_PRIORITIES)
+          .optional()
+          .describe(
+            "Prioridade: essential (essencial), important (importante) ou superfluous (supérfluo). Obrigatório para despesas"
+          ),
       },
     },
     tool(async (args) => {
@@ -67,12 +80,14 @@ export function registerCatalogTools(server: McpServer, ctx: McpContext) {
         kind: args.kind,
         icon: args.icon ?? "other",
         color: args.color ?? CATEGORY_COLORS[(count ?? 0) % CATEGORY_COLORS.length],
+        nature: args.nature ?? null,
+        priority: args.priority ?? null,
       });
 
       const { data: row, error } = await ctx.db
         .from("categories")
         .insert({ ...data, user_id: ctx.userId })
-        .select("id, name, kind")
+        .select("id, name, kind, nature, priority")
         .single();
       if (error?.code === "23505") {
         throw new ToolError(`Já existe uma categoria "${data.name}" desse tipo.`);

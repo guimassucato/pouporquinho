@@ -138,6 +138,23 @@ export async function resolveCategory(
   return pickByRef(data ?? [], ref, kind === "expense" ? "Categoria de despesa" : "Categoria de receita");
 }
 
+/**
+ * Resolve uma categoria para edição: inclui arquivadas e, sem `kind`,
+ * procura em despesas e receitas (use `kind` para desempatar nomes repetidos).
+ */
+export async function resolveCategoryForUpdate(
+  ctx: McpContext,
+  ref: string,
+  kind?: "expense" | "income"
+) {
+  let query = ctx.db.from("categories").select("*").eq("user_id", ctx.userId);
+  if (kind) query = query.eq("kind", kind);
+  const { data, error } = await query;
+  assertNoDbError(error);
+  const label = kind === "income" ? "Categoria de receita" : kind ? "Categoria de despesa" : "Categoria";
+  return pickByRef(data ?? [], ref, label);
+}
+
 export async function resolvePaymentMethod(ctx: McpContext, ref: string) {
   const { data, error } = await ctx.db
     .from("payment_methods")
